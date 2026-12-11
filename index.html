@@ -1,0 +1,2467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>'85 4Runner Rock Crawler — Solid Axle 4x4 Trail Sim</title>
+<style>
+  :root {
+    --bg-dark: #14110f;
+    --panel-bg: rgba(24, 20, 17, 0.88);
+    --panel-border: rgba(255, 224, 190, 0.16);
+    --accent-orange: #d95d24;
+    --accent-amber: #f59e0b;
+    --accent-green: #22c55e;
+    --accent-red: #ef4444;
+    --text-main: #f5f0eb;
+    --text-muted: #a89f96;
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: manipulation;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg-dark);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--text-main);
+  }
+
+  #gameCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Top HUD Bar */
+  .hud-top {
+    position: fixed;
+    top: env(safe-area-inset-top, 10px);
+    left: 10px;
+    right: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    pointer-events: none;
+    z-index: 20;
+  }
+
+  .hud-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    pointer-events: auto;
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+    padding: 6px 10px;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.45);
+  }
+
+  .brand-badge {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 800;
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #fff;
+  }
+
+  .brand-stripe {
+    display: inline-flex;
+    height: 14px;
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .brand-stripe span { width: 4px; height: 100%; }
+
+  select.trail-select {
+    background: rgba(255,255,255,0.08);
+    color: var(--text-main);
+    border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 8px;
+    padding: 5px 8px;
+    font-size: 12px;
+    font-weight: 600;
+    outline: none;
+    cursor: pointer;
+  }
+  select.trail-select option {
+    background: #1e1915;
+    color: #fff;
+  }
+
+  .hud-btn {
+    background: rgba(255,255,255,0.08);
+    color: var(--text-main);
+    border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 8px;
+    padding: 5px 9px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    cursor: pointer;
+    transition: all 0.12s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .hud-btn:hover { background: rgba(255,255,255,0.16); }
+  .hud-btn:active { transform: scale(0.95); }
+  .hud-btn.active {
+    background: var(--accent-orange);
+    border-color: #ff8c52;
+    color: #fff;
+    box-shadow: 0 0 12px rgba(217, 93, 36, 0.5);
+  }
+  .hud-btn.active-amber {
+    background: #b45309;
+    border-color: var(--accent-amber);
+    color: #fff;
+    box-shadow: 0 0 10px rgba(245, 158, 11, 0.45);
+  }
+  .hud-btn.danger {
+    background: rgba(239, 68, 68, 0.18);
+    border-color: rgba(239, 68, 68, 0.45);
+    color: #fca5a5;
+  }
+  .hud-btn.danger:hover {
+    background: rgba(239, 68, 68, 0.35);
+    color: #fff;
+  }
+
+  /* Telemetry Cluster */
+  .telemetry-strip {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .telem-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 44px;
+  }
+  .telem-label {
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+    font-weight: 700;
+  }
+  .telem-val {
+    font-size: 13px;
+    font-weight: 800;
+    color: #fff;
+  }
+
+  .rpm-bar-wrap {
+    width: 68px;
+    height: 6px;
+    background: rgba(255,255,255,0.12);
+    border-radius: 4px;
+    overflow: hidden;
+    margin-top: 2px;
+  }
+  .rpm-bar-fill {
+    height: 100%;
+    width: 15%;
+    background: linear-gradient(90deg, #22c55e, #eab308 75%, #ef4444);
+    transition: width 0.06s linear;
+  }
+
+  /* Bottom Controls Layout */
+  .hud-bottom {
+    position: fixed;
+    bottom: max(12px, env(safe-area-inset-bottom, 12px));
+    left: 12px;
+    right: 12px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px;
+    pointer-events: none;
+    z-index: 20;
+  }
+
+  .drivetrain-console {
+    pointer-events: auto;
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 14px;
+    padding: 8px 10px;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+  }
+
+  .console-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .console-tag {
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.07em;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    width: 44px;
+  }
+
+  .tcase-btn, .locker-btn {
+    padding: 6px 9px;
+    border-radius: 8px;
+    border: 1px solid rgba(255,255,255,0.16);
+    background: rgba(255,255,255,0.06);
+    color: #d6cec6;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.12s;
+  }
+  .tcase-btn.active {
+    background: #15803d;
+    border-color: #4ade80;
+    color: #fff;
+    box-shadow: 0 0 10px rgba(34, 197, 94, 0.4);
+  }
+  .tcase-btn.active-low {
+    background: #c2410c;
+    border-color: #fb923c;
+    color: #fff;
+    box-shadow: 0 0 12px rgba(249, 115, 22, 0.5);
+  }
+  .locker-btn.locked {
+    background: #b91c1c;
+    border-color: #f87171;
+    color: #fff;
+    box-shadow: 0 0 10px rgba(239, 68, 68, 0.45);
+  }
+
+  /* Pedals & Winch Cluster */
+  .pedals-cluster {
+    pointer-events: auto;
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+  }
+
+  .pedal-btn {
+    border-radius: 14px;
+    border: 1px solid rgba(255,255,255,0.2);
+    background: var(--panel-bg);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    color: #fff;
+    font-weight: 800;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 8px 22px rgba(0,0,0,0.5);
+    transition: transform 0.08s, background 0.1s, border-color 0.1s;
+  }
+
+  .pedal-btn.winch-btn {
+    width: 64px;
+    height: 68px;
+    font-size: 11px;
+    border-color: rgba(245, 158, 11, 0.4);
+    color: #fcd34d;
+  }
+  .pedal-btn.winch-btn.active {
+    background: rgba(217, 119, 6, 0.85);
+    border-color: #fde68a;
+    color: #fff;
+    transform: scale(0.96);
+  }
+
+  .pedal-btn.brake-btn {
+    width: 72px;
+    height: 78px;
+    font-size: 12px;
+    border-color: rgba(239, 68, 68, 0.38);
+  }
+  .pedal-btn.brake-btn.active {
+    background: rgba(185, 28, 28, 0.88);
+    border-color: #fca5a5;
+    transform: scale(0.95);
+  }
+
+  .pedal-btn.gas-btn {
+    width: 82px;
+    height: 92px;
+    font-size: 13px;
+    border-color: rgba(34, 197, 94, 0.42);
+  }
+  .pedal-btn.gas-btn.active {
+    background: rgba(21, 128, 61, 0.9);
+    border-color: #86efac;
+    transform: scale(0.95);
+  }
+
+  .pedal-sub {
+    font-size: 9px;
+    font-weight: 600;
+    opacity: 0.7;
+    margin-top: 3px;
+  }
+
+  /* Toast / Banner Overlay */
+  .banner-toast {
+    position: fixed;
+    top: 74px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-12px);
+    background: rgba(20, 16, 13, 0.92);
+    border: 1px solid var(--accent-orange);
+    color: #fff;
+    padding: 10px 18px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+    z-index: 30;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+    white-space: nowrap;
+  }
+  .banner-toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* Stage Complete Modal */
+  .stage-modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 8, 7, 0.72);
+    backdrop-filter: blur(6px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 40;
+    padding: 16px;
+  }
+  .stage-modal.open {
+    display: flex;
+  }
+  .modal-card {
+    background: #1c1714;
+    border: 1px solid rgba(255, 210, 170, 0.25);
+    border-radius: 18px;
+    padding: 24px;
+    max-width: 380px;
+    width: 100%;
+    text-align: center;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.75);
+  }
+  .modal-card h2 {
+    margin: 0 0 6px;
+    font-size: 22px;
+    color: #ffedd5;
+  }
+  .modal-card p {
+    margin: 0 0 18px;
+    font-size: 13px;
+    color: var(--text-muted);
+    line-height: 1.45;
+  }
+  .modal-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 20px;
+    background: rgba(0,0,0,0.3);
+    padding: 10px;
+    border-radius: 12px;
+  }
+  .modal-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+  }
+  .modal-actions button {
+    flex: 1;
+    padding: 11px 14px;
+    border-radius: 10px;
+    border: none;
+    font-weight: 800;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .btn-primary {
+    background: var(--accent-orange);
+    color: #fff;
+  }
+  .btn-secondary {
+    background: rgba(255,255,255,0.1);
+    color: #fff;
+  }
+
+  /* Keybind hint for desktop */
+  .desktop-hint {
+    position: fixed;
+    bottom: 116px;
+    right: 14px;
+    font-size: 10px;
+    color: rgba(255,245,235,0.45);
+    pointer-events: none;
+    text-align: right;
+    line-height: 1.4;
+  }
+
+  @media (max-width: 720px) {
+    .desktop-hint { display: none; }
+    .brand-title-text { display: none; }
+    .hud-top { gap: 5px; }
+    .hud-group { padding: 5px 8px; }
+    .telem-item { min-width: 36px; }
+    .pedal-btn.gas-btn { width: 74px; height: 84px; }
+    .pedal-btn.brake-btn { width: 64px; height: 72px; }
+    .pedal-btn.winch-btn { width: 56px; height: 64px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<!-- Top HUD -->
+<div class="hud-top">
+  <div class="hud-group">
+    <div class="brand-badge">
+      <div class="brand-stripe">
+        <span style="background:#facc15"></span>
+        <span style="background:#f97316"></span>
+        <span style="background:#dc2626"></span>
+      </div>
+      <span class="brand-title-text">'85 4RUNNER</span>
+    </div>
+    <select id="trailSelect" class="trail-select" aria-label="Select Trail">
+      <option value="0">1. Easy Dirt &amp; Ledges</option>
+      <option value="1">2. Moab Slickrock</option>
+      <option value="2">3. Boulder Canyon</option>
+      <option value="3">4. Endless Red Rock</option>
+    </select>
+    <button id="topperBtn" class="hud-btn active" title="Toggle Removable Fiberglass Topper">TOPPER: ON</button>
+  </div>
+
+  <!-- Live Telemetry & Pitch Gauge -->
+  <div class="hud-group telemetry-strip">
+    <canvas id="pitchGauge" width="44" height="44" title="Pitch & Roll Inclinometer"></canvas>
+    <div class="telem-item">
+      <span class="telem-label">PITCH</span>
+      <span class="telem-val" id="pitchVal">0°</span>
+    </div>
+    <div class="telem-item">
+      <span class="telem-label">22R-E RPM</span>
+      <span class="telem-val" id="rpmVal">850</span>
+      <div class="rpm-bar-wrap"><div class="rpm-bar-fill" id="rpmBar"></div></div>
+    </div>
+    <div class="telem-item">
+      <span class="telem-label">MPH</span>
+      <span class="telem-val" id="mphVal">0.0</span>
+    </div>
+    <div class="telem-item">
+      <span class="telem-label">DIST</span>
+      <span class="telem-val" id="distVal">0m</span>
+    </div>
+  </div>
+
+  <div class="hud-group">
+    <button id="soundBtn" class="hud-btn" title="Toggle 22R-E Engine Audio">AUDIO: OFF</button>
+    <button id="resetBtn" class="hud-btn danger" title="Right Rig / Checkpoint Reset (R)">RESET</button>
+  </div>
+</div>
+
+<div id="toastBanner" class="banner-toast">4WD LOW ENGAGED — MAX CRAWL TORQUE</div>
+
+<div class="desktop-hint">
+  [W/↑] Throttle &nbsp;•&nbsp; [S/↓] Brake/Rev &nbsp;•&nbsp; [Space] Handbrake<br>
+  [1/2/3] 2H/4H/4L &nbsp;•&nbsp; [F/B] Lockers &nbsp;•&nbsp; [E] Winch &nbsp;•&nbsp; [R] Reset
+</div>
+
+<!-- Bottom Controls -->
+<div class="hud-bottom">
+  <!-- Transfer Case & Differential Lockers -->
+  <div class="drivetrain-console">
+    <div class="console-row">
+      <span class="console-tag">T-CASE</span>
+      <button class="tcase-btn" id="btn2H" data-mode="2H">2WD HI</button>
+      <button class="tcase-btn" id="btn4H" data-mode="4H">4WD HI</button>
+      <button class="tcase-btn active-low" id="btn4L" data-mode="4L">4WD LO</button>
+    </div>
+    <div class="console-row">
+      <span class="console-tag">LOCKERS</span>
+      <button class="locker-btn locked" id="btnRearLock">REAR: LOCKED</button>
+      <button class="locker-btn" id="btnFrontLock">FRONT: OPEN</button>
+    </div>
+  </div>
+
+  <!-- Winch & Pedals -->
+  <div class="pedals-cluster">
+    <button class="pedal-btn winch-btn" id="winchBtn">
+      <span>WINCH</span>
+      <span class="pedal-sub">[E] PULL</span>
+    </button>
+    <button class="pedal-btn brake-btn" id="brakeBtn">
+      <span>BRAKE</span>
+      <span class="pedal-sub">REV [S]</span>
+    </button>
+    <button class="pedal-btn gas-btn" id="gasBtn">
+      <span>GAS</span>
+      <span class="pedal-sub">[W / ↑]</span>
+    </button>
+  </div>
+</div>
+
+<!-- Stage Complete Modal -->
+<div id="stageModal" class="stage-modal">
+  <div class="modal-card">
+    <h2 id="modalTitle">TRAIL CONQUERED!</h2>
+    <p id="modalDesc">Clean solid-axle crawling through Moab sandstone.</p>
+    <div class="modal-stats">
+      <div>
+        <div class="telem-label">TIME</div>
+        <div class="telem-val" id="statTime">00:00</div>
+      </div>
+      <div>
+        <div class="telem-label">MAX PITCH</div>
+        <div class="telem-val" id="statPitch">0°</div>
+      </div>
+      <div>
+        <div class="telem-label">WINCH PULLS</div>
+        <div class="telem-val" id="statWinch">0</div>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-secondary" id="modalReplayBtn">Replay Trail</button>
+      <button class="btn-primary" id="modalNextBtn">Next Trail →</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. CANVAS & VIEWPORT SETUP
+  // =========================================================================
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const pitchCanvas = document.getElementById('pitchGauge');
+  const pCtx = pitchCanvas.getContext('2d');
+
+  let viewW = Math.max(1, window.innerWidth || document.documentElement.clientWidth || 800);
+  let viewH = Math.max(1, window.innerHeight || document.documentElement.clientHeight || 600);
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  function resizeCanvas() {
+    viewW = Math.max(1, window.innerWidth || document.documentElement.clientWidth || 800);
+    viewH = Math.max(1, window.innerHeight || document.documentElement.clientHeight || 600);
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(viewW * dpr);
+    canvas.height = Math.floor(viewH * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  // =========================================================================
+  // 2. PROCEDURAL WEB AUDIO ENGINE (22R-E 4-CYLINDER SOUND SYNTH)
+  // =========================================================================
+  class EngineAudio {
+    constructor() {
+      this.ctx = null;
+      this.enabled = false;
+      this.osc1 = null;
+      this.osc2 = null;
+      this.subOsc = null;
+      this.gainNode = null;
+      this.filter = null;
+      this.noiseGain = null;
+    }
+
+    init() {
+      if (this.ctx) return;
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      this.ctx = new AudioCtx();
+
+      // Primary 4-cylinder exhaust pulse + intake growl
+      this.osc1 = this.ctx.createOscillator();
+      this.osc2 = this.ctx.createOscillator();
+      this.subOsc = this.ctx.createOscillator();
+      this.filter = this.ctx.createBiquadFilter();
+      this.gainNode = this.ctx.createGain();
+
+      this.osc1.type = 'sawtooth';
+      this.osc2.type = 'triangle';
+      this.subOsc.type = 'sine';
+
+      this.filter.type = 'lowpass';
+      this.filter.frequency.value = 260;
+      this.filter.Q.value = 3.2;
+
+      this.gainNode.gain.value = 0.0001;
+
+      this.osc1.connect(this.filter);
+      this.osc2.connect(this.filter);
+      this.subOsc.connect(this.filter);
+      this.filter.connect(this.gainNode);
+      this.gainNode.connect(this.ctx.destination);
+
+      this.osc1.start();
+      this.osc2.start();
+      this.subOsc.start();
+    }
+
+    toggle() {
+      if (!this.ctx) this.init();
+      if (!this.ctx) return false;
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume();
+      }
+      this.enabled = !this.enabled;
+      if (!this.enabled && this.gainNode) {
+        this.gainNode.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.05);
+      }
+      return this.enabled;
+    }
+
+    update(rpm, throttleLoad, wheelSlip) {
+      if (!this.enabled || !this.ctx || !this.gainNode) return;
+      const now = this.ctx.currentTime;
+      // 4-cylinder firing frequency: (RPM / 60) * 2
+      const fireFreq = Math.max(24, (rpm / 60) * 2);
+      this.osc1.frequency.setTargetAtTime(fireFreq, now, 0.03);
+      this.osc2.frequency.setTargetAtTime(fireFreq * 1.98, now, 0.03);
+      this.subOsc.frequency.setTargetAtTime(fireFreq * 0.5, now, 0.03);
+
+      const cutoff = 180 + (rpm / 5500) * 620 + throttleLoad * 240;
+      this.filter.frequency.setTargetAtTime(cutoff, now, 0.04);
+
+      const vol = 0.045 + throttleLoad * 0.055 + Math.min(wheelSlip, 1) * 0.02;
+      this.gainNode.gain.setTargetAtTime(vol, now, 0.04);
+    }
+  }
+  const audio = new EngineAudio();
+
+  // =========================================================================
+  // 3. TERRAIN & TRAIL GENERATOR (4 DISTINCT TRAILS)
+  // =========================================================================
+  // World scale: 1 meter = 38 pixels
+  const PPM = 38;
+
+  class TerrainSystem {
+    constructor() {
+      this.points = [];
+      this.anchors = [];
+      this.decor = [];
+      this.trailIndex = 0;
+      this.finishX = 4500;
+      this.generatedMaxX = 0;
+      this.seed = 1985;
+      this.theme = {
+        skyTop: '#1f3a52',
+        skyMid: '#c26d48',
+        skyBot: '#f0b27a',
+        sunColor: '#fff3d6',
+        mesaFar: '#6e352c',
+        mesaMid: '#8f4432',
+        groundTop: '#b85435',
+        groundDeep: '#3d1c14',
+        rockHighlight: '#d97854',
+        friction: 1.0
+      };
+    }
+
+    rand() {
+      this.seed = (this.seed * 1664525 + 1013904223) % 4294967296;
+      return this.seed / 4294967296;
+    }
+
+    loadTrail(index) {
+      this.trailIndex = index;
+      this.points = [];
+      this.anchors = [];
+      this.decor = [];
+
+      if (index === 0) {
+        // Trail 1: Easy Dirt & Ledges (Highland Pines & Red Dirt)
+        this.seed = 8501;
+        this.finishX = 3600;
+        this.theme = {
+          skyTop: '#244866',
+          skyMid: '#6f9ab8',
+          skyBot: '#e3cbb3',
+          sunColor: '#fff8e7',
+          mesaFar: '#596b75',
+          mesaMid: '#735a4b',
+          groundTop: '#8c5338',
+          groundDeep: '#2e1b12',
+          rockHighlight: '#b57656',
+          friction: 0.96
+        };
+      } else if (index === 1) {
+        // Trail 2: Moab Slickrock (High-grip fins, steep domes, ledges)
+        this.seed = 8502;
+        this.finishX = 4600;
+        this.theme = {
+          skyTop: '#1b3654',
+          skyMid: '#c4633b',
+          skyBot: '#f5b971',
+          sunColor: '#fff5d6',
+          mesaFar: '#7d3829',
+          mesaMid: '#a34832',
+          groundTop: '#c95b38',
+          groundDeep: '#421b11',
+          rockHighlight: '#ea855e',
+          friction: 1.15 // Sticky Moab sandstone!
+        };
+      } else if (index === 2) {
+        // Trail 3: Boulder Canyon (Technical stair-steps & rock gardens)
+        this.seed = 8503;
+        this.finishX = 5200;
+        this.theme = {
+          skyTop: '#192638',
+          skyMid: '#7d4438',
+          skyBot: '#d98c5f',
+          sunColor: '#ffe8c2',
+          mesaFar: '#4a2926',
+          mesaMid: '#6b3730',
+          groundTop: '#7a493c',
+          groundDeep: '#261411',
+          rockHighlight: '#a66b5b',
+          friction: 0.94
+        };
+      } else {
+        // Trail 4: Endless Red Rock
+        this.seed = Date.now() % 100000;
+        this.finishX = Infinity;
+        this.theme = {
+          skyTop: '#1e3954',
+          skyMid: '#bd5e38',
+          skyBot: '#f2b174',
+          sunColor: '#fff4d4',
+          mesaFar: '#733529',
+          mesaMid: '#964331',
+          groundTop: '#ba5536',
+          groundDeep: '#3b1911',
+          rockHighlight: '#de7c59',
+          friction: 1.04
+        };
+      }
+
+      // Flat starting staging area
+      let x = -350;
+      let y = 320;
+      while (x <= 320) {
+        this.points.push({ x, y, type: 'dirt' });
+        x += 22;
+      }
+      this.generatedMaxX = x - 22;
+      this.extendTo(index === 3 ? 3200 : this.finishX + 600);
+    }
+
+    extendTo(targetX) {
+      let last = this.points[this.points.length - 1];
+      let x = last.x;
+      let y = last.y;
+
+      while (x < targetX) {
+        const progress = Math.max(0, x / 4500);
+        const r = this.rand();
+
+        if (this.trailIndex === 0) {
+          // Easy Dirt & Ledges: rolling hills, gentle ledges, logs
+          if (r < 0.35) {
+            // Smooth rolling dirt hill
+            const len = 180 + this.rand() * 160;
+            const amp = (this.rand() - 0.52) * 75;
+            const steps = Math.floor(len / 20);
+            for (let i = 1; i <= steps; i++) {
+              x += 20;
+              const t = i / steps;
+              y += Math.sin(t * Math.PI) * (amp / steps) * 1.6;
+              y = Math.max(120, Math.min(480, y));
+              this.points.push({ x, y, type: 'dirt' });
+            }
+          } else if (r < 0.72) {
+            // Crawl ledge step-up
+            const stepH = 18 + this.rand() * 20;
+            x += 16; y -= stepH * 0.55;
+            this.points.push({ x, y, type: 'rock' });
+            x += 14; y -= stepH * 0.45;
+            this.points.push({ x, y, type: 'rock' });
+            const shelf = 90 + this.rand() * 90;
+            x += shelf;
+            this.points.push({ x, y, type: 'rock' });
+            // Gentle drop
+            x += 45; y += stepH * 0.65;
+            this.points.push({ x, y, type: 'dirt' });
+            this.maybeAddAnchor(x - 40, y);
+          } else {
+            // Small boulder bump pair
+            for (let b = 0; b < 2; b++) {
+              const bh = 14 + this.rand() * 14;
+              x += 18; y -= bh;
+              this.points.push({ x, y, type: 'rock' });
+              x += 24; y += bh * 0.9;
+              this.points.push({ x, y, type: 'rock' });
+            }
+          }
+        } else if (this.trailIndex === 1) {
+          // Moab Slickrock: steep domes, razorbacks, high-traction ledges
+          if (r < 0.4) {
+            // Slickrock dome climb & descent
+            const climbLen = 190 + this.rand() * 130;
+            const climbH = 75 + this.rand() * 65;
+            const steps = 10;
+            for (let i = 1; i <= steps; i++) {
+              x += climbLen / steps;
+              const t = i / steps;
+              const slope = Math.sin(t * Math.PI * 0.85);
+              y -= (climbH / steps) * slope * 1.3;
+              y = Math.max(80, Math.min(480, y));
+              this.points.push({ x, y, type: 'slickrock' });
+            }
+            this.maybeAddAnchor(x + 20, y);
+            // Flat slickrock crest
+            x += 75;
+            this.points.push({ x, y, type: 'slickrock' });
+            // Steep chute down
+            const dropSteps = 8;
+            for (let i = 1; i <= dropSteps; i++) {
+              x += 22;
+              y += (climbH * 0.82) / dropSteps;
+              this.points.push({ x, y, type: 'slickrock' });
+            }
+          } else if (r < 0.78) {
+            // Staircase slickrock ledges
+            const count = 2 + Math.floor(this.rand() * 2);
+            for (let s = 0; s < count; s++) {
+              const sh = 24 + this.rand() * 22;
+              x += 14; y -= sh * 0.6;
+              this.points.push({ x, y, type: 'slickrock' });
+              x += 12; y -= sh * 0.4;
+              this.points.push({ x, y, type: 'slickrock' });
+              x += 65 + this.rand() * 40;
+              this.points.push({ x, y, type: 'slickrock' });
+            }
+            this.maybeAddAnchor(x, y);
+            x += 70; y += 35;
+            this.points.push({ x, y, type: 'slickrock' });
+          } else {
+            // V-notch obstacle
+            x += 35; y += 34;
+            this.points.push({ x, y, type: 'slickrock' });
+            x += 26;
+            this.points.push({ x, y, type: 'slickrock' });
+            x += 32; y -= 38;
+            this.points.push({ x, y, type: 'slickrock' });
+          }
+        } else {
+          // Boulder Canyon & Endless Red Rock: dense technical boulder gardens + ledges
+          const difficulty = this.trailIndex === 2 ? 1.0 : Math.min(1.35, 0.75 + progress * 0.45);
+          if (r < 0.52) {
+            // Boulder garden (4 to 7 staggered jagged rocks)
+            const boulders = 4 + Math.floor(this.rand() * 4);
+            this.maybeAddAnchor(x + 140, y - 15);
+            for (let b = 0; b < boulders; b++) {
+              const bw = 24 + this.rand() * 24;
+              const bh = (16 + this.rand() * 24) * difficulty;
+              x += bw * 0.45;
+              y -= bh;
+              y = Math.max(90, Math.min(480, y));
+              this.points.push({ x, y, type: 'boulder' });
+              x += bw * 0.55;
+              y += bh * (0.65 + this.rand() * 0.45);
+              y = Math.max(90, Math.min(480, y));
+              this.points.push({ x, y, type: 'boulder' });
+            }
+          } else if (r < 0.82) {
+            // Big undercut-feel rock ledge
+            const lh = (28 + this.rand() * 24) * difficulty;
+            x += 12; y -= lh * 0.65;
+            this.points.push({ x, y, type: 'boulder' });
+            x += 10; y -= lh * 0.35;
+            this.points.push({ x, y, type: 'boulder' });
+            x += 80 + this.rand() * 50;
+            this.points.push({ x, y, type: 'rock' });
+            this.maybeAddAnchor(x - 10, y);
+            x += 55; y += lh * 0.75;
+            this.points.push({ x, y, type: 'dirt' });
+          } else {
+            // Steep rocky incline
+            const steps = 6;
+            const rise = (48 + this.rand() * 42) * difficulty;
+            for (let i = 1; i <= steps; i++) {
+              x += 26;
+              y -= (rise / steps) + (this.rand() - 0.5) * 14;
+              y = Math.max(90, Math.min(480, y));
+              this.points.push({ x, y, type: 'rock' });
+            }
+            x += 65;
+            this.points.push({ x, y, type: 'rock' });
+            x += 60; y += rise * 0.75;
+            this.points.push({ x, y, type: 'dirt' });
+          }
+        }
+
+        // Occasional desert scrub / rock cairn / juniper tree
+        if (this.rand() < 0.42) {
+          this.decor.push({
+            x: x - 20,
+            y: y,
+            kind: this.rand() < 0.35 ? 'juniper' : (this.rand() < 0.65 ? 'sage' : 'cairn'),
+            scale: 0.75 + this.rand() * 0.55
+          });
+        }
+      }
+
+      // Flatten near finish line if finite trail
+      if (Number.isFinite(this.finishX)) {
+        const lastPt = this.points[this.points.length - 1];
+        if (lastPt.x >= this.finishX - 80) {
+          // Ensure gentle finish pad
+          let fx = lastPt.x;
+          let fy = lastPt.y;
+          while (fx < this.finishX + 350) {
+            fx += 30;
+            this.points.push({ x: fx, y: fy, type: 'dirt' });
+          }
+        }
+      }
+      this.generatedMaxX = this.points[this.points.length - 1].x;
+    }
+
+    maybeAddAnchor(x, y) {
+      if (this.anchors.length === 0 || x - this.anchors[this.anchors.length - 1].x > 260) {
+        this.anchors.push({ x, y });
+      }
+    }
+
+    // Sample terrain height and surface normal at world X
+    sampleAt(wx) {
+      const pts = this.points;
+      if (wx <= pts[0].x) return { y: pts[0].y, nx: 0, ny: -1, friction: this.theme.friction };
+      if (wx >= pts[pts.length - 1].x) {
+        const l = pts[pts.length - 1];
+        return { y: l.y, nx: 0, ny: -1, friction: this.theme.friction };
+      }
+
+      // Binary search segment
+      let lo = 0, hi = pts.length - 2;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        if (pts[mid].x <= wx && wx <= pts[mid + 1].x) {
+          const p1 = pts[mid];
+          const p2 = pts[mid + 1];
+          const dx = p2.x - p1.x;
+          const dy = p2.y - p1.y;
+          const t = dx > 0.0001 ? (wx - p1.x) / dx : 0;
+          const y = p1.y + dy * t;
+          const len = Math.hypot(dx, dy) || 1;
+          // Upward-pointing normal in screen coords (y down)
+          const nx = dy / len;
+          const ny = -dx / len;
+          const typeFriction = p1.type === 'slickrock' ? 1.15 : (p1.type === 'dirt' ? 0.92 : 1.0);
+          return { y, nx, ny, friction: this.theme.friction * typeFriction };
+        } else if (pts[mid].x < wx) {
+          lo = mid + 1;
+        } else {
+          hi = mid - 1;
+        }
+      }
+      return { y: 320, nx: 0, ny: -1, friction: 1.0 };
+    }
+
+    // Sample minimum terrain surface inside a tire contact footprint
+    sampleTireContact(wx, radius) {
+      // Sample 5 points across the lower tire arc so tires climb sharp rock corners naturally
+      const offsets = [-0.72, -0.36, 0, 0.36, 0.72];
+      let deepestPenetration = -Infinity;
+      let bestSample = null;
+
+      for (let i = 0; i < offsets.length; i++) {
+        const ox = offsets[i] * radius;
+        const arcDrop = Math.sqrt(Math.max(0, radius * radius - ox * ox));
+        const s = this.sampleAt(wx + ox);
+        // Ground height adjusted by tire curvature at offset ox
+        const effectiveGroundY = s.y - arcDrop;
+        // We want the highest ground contact (smallest effectiveGroundY)
+        const penetration = -effectiveGroundY;
+        if (penetration > deepestPenetration) {
+          deepestPenetration = penetration;
+          bestSample = {
+            groundCenterY: effectiveGroundY,
+            nx: s.nx,
+            ny: s.ny,
+            friction: s.friction,
+            contactX: wx + ox,
+            contactY: s.y
+          };
+        }
+      }
+      return bestSample;
+    }
+  }
+
+  // =========================================================================
+  // 4. 1985 TOYOTA 4RUNNER RIG PHYSICS (SOLID AXLE + LEAF SPRINGS)
+  // =========================================================================
+  class Toyota4Runner {
+    constructor() {
+      // Chassis state (center of sprung mass)
+      this.x = 95;
+      this.y = 220;
+      this.vx = 0;
+      this.vy = 0;
+      this.angle = 0;       // Pitch angle in radians
+      this.angVel = 0;
+
+      // 1985 4Runner dimensions (in pixels, ~103" wheelbase scaled nicely)
+      this.wheelbase = 132;
+      this.rearAxleOffsetX = -66;
+      this.frontAxleOffsetX = 66;
+      this.restRideHeight = 36; // Frame-to-axle center distance at rest
+      this.tireRadius = 23;     // 33" BFG Mud-Terrain scale
+
+      // Solid Axle Suspension states (compression/droop along chassis local up-down axis)
+      this.rearSusp = 0;        // + = compressed up into wheel well, - = drooped down
+      this.rearSuspVel = 0;
+      this.frontSusp = 0;
+      this.frontSuspVel = 0;
+
+      this.maxCompress = 17;
+      this.maxDroop = -21;
+
+      // Wheel angular velocities & rotation angles
+      this.rearWheelAngle = 0;
+      this.frontWheelAngle = 0;
+      this.rearWheelOmega = 0;
+      this.frontWheelOmega = 0;
+      this.rearSlip = 0;
+      this.frontSlip = 0;
+
+      // Drivetrain settings ('2H', '4H', '4L')
+      this.tcase = '4L';
+      this.rearLocked = true;
+      this.frontLocked = false;
+      this.topperOn = true;
+
+      // Engine & Winch
+      this.rpm = 850;
+      this.winching = false;
+      this.winchTarget = null;
+      this.winchPullCount = 0;
+
+      // Telemetry tracking
+      this.maxPitchDeg = 0;
+      this.rearGrounded = false;
+      this.frontGrounded = false;
+    }
+
+    reset(x = 95, y = 215) {
+      this.x = x;
+      this.y = y;
+      this.vx = 0;
+      this.vy = 0;
+      this.angle = 0;
+      this.angVel = 0;
+      this.rearSusp = 0;
+      this.rearSuspVel = 0;
+      this.frontSusp = 0;
+      this.frontSuspVel = 0;
+      this.rearWheelOmega = 0;
+      this.frontWheelOmega = 0;
+      this.rpm = 850;
+      this.winching = false;
+      this.winchTarget = null;
+    }
+
+    // Helper: local chassis coordinates to world coordinates
+    localToWorld(lx, ly) {
+      const c = Math.cos(this.angle);
+      const s = Math.sin(this.angle);
+      return {
+        x: this.x + lx * c - ly * s,
+        y: this.y + lx * s + ly * c
+      };
+    }
+
+    update(dt, input, terrain, particles) {
+      // Sub-step physics for rock-solid suspension & tire collision stability
+      const subSteps = 5;
+      const sdt = dt / subSteps;
+
+      const gravity = 690;
+      const mass = 1.0;
+      const inertia = 3100;
+
+      // Drivetrain ratios
+      const gearRatio = this.tcase === '4L' ? 4.35 : (this.tcase === '4H' ? 1.85 : 1.65);
+      const maxWheelSpeed = this.tcase === '4L' ? 5.2 : 14.5; // rad/s cap
+      const engineTorqueBase = this.tcase === '4L' ? 760 : 390;
+
+      // Engine RPM simulation
+      const wheelAvgOmega = this.tcase === '2H'
+        ? Math.abs(this.rearWheelOmega)
+        : (Math.abs(this.rearWheelOmega) + Math.abs(this.frontWheelOmega)) * 0.5;
+
+      const targetRpm = 850 + Math.min(4650, (wheelAvgOmega / maxWheelSpeed) * 3400 + input.throttle * 1650 + input.reverse * 1100);
+      this.rpm += (targetRpm - this.rpm) * Math.min(1, dt * 10);
+
+      // Find nearest forward winch anchor if winching
+      if (input.winch) {
+        if (!this.winching) {
+          let bestAnchor = null;
+          let bestDist = 420;
+          for (let i = 0; i < terrain.anchors.length; i++) {
+            const a = terrain.anchors[i];
+            const dx = a.x - this.x;
+            const dy = a.y - this.y;
+            const dist = Math.hypot(dx, dy);
+            if (dx > 25 && dist < bestDist) {
+              bestDist = dist;
+              bestAnchor = a;
+            }
+          }
+          if (bestAnchor) {
+            this.winching = true;
+            this.winchTarget = bestAnchor;
+            this.winchPullCount++;
+          }
+        }
+      } else {
+        this.winching = false;
+        this.winchTarget = null;
+      }
+
+      this.rearSlip = 0;
+      this.frontSlip = 0;
+
+      for (let step = 0; step < subSteps; step++) {
+        let fx = 0;
+        let fy = mass * gravity;
+        let torque = 0;
+
+        const cosA = Math.cos(this.angle);
+        const sinA = Math.sin(this.angle);
+        // Chassis local down vector = (-sinA, cosA), right vector = (cosA, sinA)
+        const downX = -sinA;
+        const downY = cosA;
+        const fwdX = cosA;
+        const fwdY = sinA;
+
+        // Compute axle positions in world space
+        const rearMount = this.localToWorld(this.rearAxleOffsetX, 10);
+        const frontMount = this.localToWorld(this.frontAxleOffsetX, 10);
+
+        const rearDistFromMount = (this.restRideHeight - 10) - this.rearSusp;
+        const frontDistFromMount = (this.restRideHeight - 10) - this.frontSusp;
+
+        let rearAxleX = rearMount.x + downX * rearDistFromMount;
+        let rearAxleY = rearMount.y + downY * rearDistFromMount;
+
+        let frontAxleX = frontMount.x + downX * frontDistFromMount;
+        let frontAxleY = frontMount.y + downY * frontDistFromMount;
+
+        // Sample terrain under each 33" tire
+        const rearContact = terrain.sampleTireContact(rearAxleX, this.tireRadius);
+        const frontContact = terrain.sampleTireContact(frontAxleX, this.tireRadius);
+
+        // Leaf spring stiffness & shock damping (solid axle leaf pack feel)
+        const springK = 365;
+        const damperC = 28;
+
+        // --- REAR AXLE & LEAF SPRING PHYSICS ---
+        this.rearGrounded = false;
+        if (rearAxleY > rearContact.groundCenterY) {
+          this.rearGrounded = true;
+          const pen = rearAxleY - rearContact.groundCenterY;
+          // Push axle up onto rock surface
+          rearAxleY = rearContact.groundCenterY;
+          const newRearDist = (rearAxleX - rearMount.x) * downX + (rearAxleY - rearMount.y) * downY;
+          const targetSusp = (this.restRideHeight - 10) - newRearDist;
+          this.rearSuspVel = (targetSusp - this.rearSusp) / sdt;
+          this.rearSusp = targetSusp;
+
+          // Bumpstop stiffness if bottomed out
+          let bumpForce = 0;
+          if (this.rearSusp > this.maxCompress) {
+            bumpForce = (this.rearSusp - this.maxCompress) * 1400;
+            this.rearSusp = this.maxCompress;
+          }
+
+          // Spring + Shock force pushing chassis up
+          const springForce = Math.max(0, this.rearSusp * springK + this.rearSuspVel * damperC + bumpForce);
+          // Normal reaction aligned with terrain normal & chassis suspension axis
+          const nForceX = rearContact.nx * springForce * 0.45 - downX * springForce * 0.65;
+          const nForceY = rearContact.ny * springForce * 0.45 - downY * springForce * 0.65;
+
+          fx += nForceX;
+          fy += nForceY;
+          const rx = rearAxleX - this.x;
+          const ry = rearAxleY - this.y;
+          torque += rx * nForceY - ry * nForceX;
+
+          // Tire traction along terrain tangent
+          const tx = -rearContact.ny;
+          const ty = rearContact.nx;
+          const groundVelAlongTangent = (this.vx - this.angVel * ry) * tx + (this.vy + this.angVel * rx) * ty;
+          const wheelRimVel = this.rearWheelOmega * this.tireRadius;
+          const slipVel = wheelRimVel - groundVelAlongTangent;
+
+          // Locker bonus: locked diff maintains bite on uneven ledges instead of unloading
+          const lockerGripBonus = this.rearLocked ? 1.24 : 0.85;
+          const normalLoad = Math.min(950, springForce + pen * 420);
+          const maxTraction = normalLoad * rearContact.friction * lockerGripBonus * 1.18;
+
+          let driveForce = slipVel * 24;
+          if (driveForce > maxTraction) {
+            this.rearSlip = Math.min(1, (driveForce - maxTraction) / 400);
+            driveForce = maxTraction;
+          } else if (driveForce < -maxTraction) {
+            this.rearSlip = Math.min(1, (-driveForce - maxTraction) / 400);
+            driveForce = -maxTraction;
+          }
+
+          fx += tx * driveForce;
+          fy += ty * driveForce;
+          torque += rx * (ty * driveForce) - ry * (tx * driveForce);
+
+          // Reaction torque back onto rear wheel
+          this.rearWheelOmega -= (driveForce * this.tireRadius * 0.011) * sdt;
+        } else {
+          // Airborne / drooped rear axle rebounds smoothly to droop limit
+          const springForce = this.rearSusp * (springK * 0.55);
+          this.rearSuspVel += (-springForce - this.rearSuspVel * 14) * sdt;
+          this.rearSusp += this.rearSuspVel * sdt;
+          if (this.rearSusp < this.maxDroop) {
+            this.rearSusp = this.maxDroop;
+            this.rearSuspVel = 0;
+          }
+        }
+
+        // --- FRONT SOLID AXLE & LEAF SPRING PHYSICS ---
+        this.frontGrounded = false;
+        if (frontAxleY > frontContact.groundCenterY) {
+          this.frontGrounded = true;
+          const pen = frontAxleY - frontContact.groundCenterY;
+          frontAxleY = frontContact.groundCenterY;
+          const newFrontDist = (frontAxleX - frontMount.x) * downX + (frontAxleY - frontMount.y) * downY;
+          const targetSusp = (this.restRideHeight - 10) - newFrontDist;
+          this.frontSuspVel = (targetSusp - this.frontSusp) / sdt;
+          this.frontSusp = targetSusp;
+
+          let bumpForce = 0;
+          if (this.frontSusp > this.maxCompress) {
+            bumpForce = (this.frontSusp - this.maxCompress) * 1400;
+            this.frontSusp = this.maxCompress;
+          }
+
+          const springForce = Math.max(0, this.frontSusp * (springK * 1.08) + this.frontSuspVel * damperC + bumpForce);
+          const nForceX = frontContact.nx * springForce * 0.45 - downX * springForce * 0.65;
+          const nForceY = frontContact.ny * springForce * 0.45 - downY * springForce * 0.65;
+
+          fx += nForceX;
+          fy += nForceY;
+          const rx = frontAxleX - this.x;
+          const ry = frontAxleY - this.y;
+          torque += rx * nForceY - ry * nForceX;
+
+          const tx = -frontContact.ny;
+          const ty = frontContact.nx;
+          const groundVelAlongTangent = (this.vx - this.angVel * ry) * tx + (this.vy + this.angVel * rx) * ty;
+          const wheelRimVel = this.frontWheelOmega * this.tireRadius;
+          const slipVel = wheelRimVel - groundVelAlongTangent;
+
+          const lockerGripBonus = this.frontLocked ? 1.24 : 0.85;
+          const normalLoad = Math.min(980, springForce + pen * 420);
+          const maxTraction = normalLoad * frontContact.friction * lockerGripBonus * 1.18;
+
+          let driveForce = slipVel * 24;
+          if (driveForce > maxTraction) {
+            this.frontSlip = Math.min(1, (driveForce - maxTraction) / 400);
+            driveForce = maxTraction;
+          } else if (driveForce < -maxTraction) {
+            this.frontSlip = Math.min(1, (-driveForce - maxTraction) / 400);
+            driveForce = -maxTraction;
+          }
+
+          fx += tx * driveForce;
+          fy += ty * driveForce;
+          torque += rx * (ty * driveForce) - ry * (tx * driveForce);
+
+          this.frontWheelOmega -= (driveForce * this.tireRadius * 0.011) * sdt;
+        } else {
+          const springForce = this.frontSusp * (springK * 0.55);
+          this.frontSuspVel += (-springForce - this.frontSuspVel * 14) * sdt;
+          this.frontSusp += this.frontSuspVel * sdt;
+          if (this.frontSusp < this.maxDroop) {
+            this.frontSusp = this.maxDroop;
+            this.frontSuspVel = 0;
+          }
+        }
+
+        // --- CHASSIS SKIDPLATE / BUMPER / ROOF COLLISION ---
+        const hullPoints = [
+          { lx: -84, ly: 6 },   // Rear bumper
+          { lx: 0, ly: 14 },    // Transfer case skidplate
+          { lx: 86, ly: 6 },    // Front bumper / winch mount
+          { lx: -45, ly: -34 }, // Roof rear
+          { lx: 18, ly: -34 }   // Roof windshield header
+        ];
+        for (let h = 0; h < hullPoints.length; h++) {
+          const wp = this.localToWorld(hullPoints[h].lx, hullPoints[h].ly);
+          const s = terrain.sampleAt(wp.x);
+          if (wp.y > s.y) {
+            const pen = wp.y - s.y;
+            const push = pen * 950;
+            fx += s.nx * push;
+            fy += s.ny * push;
+            const rx = wp.x - this.x;
+            const ry = wp.y - this.y;
+            torque += rx * (s.ny * push) - ry * (s.nx * push);
+            // Skidplate friction drag
+            fx -= this.vx * 8.5;
+            this.angVel *= 0.94;
+          }
+        }
+
+        // --- DRIVETRAIN & TRANSFER CASE TORQUE ---
+        const netDrive = input.throttle - input.reverse;
+        if (input.handbrake) {
+          this.rearWheelOmega *= Math.pow(0.02, sdt);
+          if (this.tcase !== '2H') this.frontWheelOmega *= Math.pow(0.05, sdt);
+        } else if (Math.abs(netDrive) > 0.01) {
+          const appliedAccel = netDrive * engineTorqueBase * 0.048;
+          this.rearWheelOmega += appliedAccel * sdt;
+          if (this.tcase !== '2H') {
+            this.frontWheelOmega += appliedAccel * sdt;
+          }
+        } else {
+          // 4WD Low heavy engine braking on steep descents!
+          const engineBrake = this.tcase === '4L' ? 0.015 : 0.28;
+          this.rearWheelOmega *= Math.pow(engineBrake, sdt);
+          if (this.tcase !== '2H') {
+            this.frontWheelOmega *= Math.pow(engineBrake, sdt);
+          } else {
+            this.frontWheelOmega *= Math.pow(0.75, sdt);
+          }
+        }
+
+        // Center transfer case coupling in 4H / 4L
+        if (this.tcase !== '2H') {
+          const avgOmega = (this.rearWheelOmega + this.frontWheelOmega) * 0.5;
+          const coupleRate = (this.rearLocked && this.frontLocked) ? 0.96 : 0.72;
+          this.rearWheelOmega += (avgOmega - this.rearWheelOmega) * coupleRate;
+          this.frontWheelOmega += (avgOmega - this.frontWheelOmega) * coupleRate;
+        }
+
+        // Clamp wheel RPM to transfer case gearing
+        this.rearWheelOmega = Math.max(-maxWheelSpeed * 0.65, Math.min(maxWheelSpeed, this.rearWheelOmega));
+        this.frontWheelOmega = Math.max(-maxWheelSpeed * 0.65, Math.min(maxWheelSpeed, this.frontWheelOmega));
+
+        // --- WINCH PULL FORCE ---
+        if (this.winching && this.winchTarget) {
+          const fairlead = this.localToWorld(88, 2);
+          const dx = this.winchTarget.x - fairlead.x;
+          const dy = (this.winchTarget.y - 8) - fairlead.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist > 28) {
+            const pullForce = 680;
+            const wx = (dx / dist) * pullForce;
+            const wy = (dy / dist) * pullForce;
+            fx += wx;
+            fy += wy;
+            const rx = fairlead.x - this.x;
+            const ry = fairlead.y - this.y;
+            torque += rx * wy - ry * wx;
+            // Assist wheel rotation while winching
+            this.rearWheelOmega = Math.max(this.rearWheelOmega, 1.8);
+            if (this.tcase !== '2H') this.frontWheelOmega = Math.max(this.frontWheelOmega, 1.8);
+          } else {
+            this.winching = false;
+            this.winchTarget = null;
+          }
+        }
+
+        // Subtle driver weight shift / rock-crawl balance assist
+        if (Math.abs(netDrive) > 0.1) {
+          torque -= netDrive * 115;
+        }
+
+        // Integrate linear & angular velocity
+        this.vx += (fx / mass) * sdt;
+        this.vy += (fy / mass) * sdt;
+        this.angVel += (torque / inertia) * sdt;
+
+        // Air & chassis damping
+        this.vx *= Math.pow(0.86, sdt);
+        this.vy *= Math.pow(0.95, sdt);
+        this.angVel *= Math.pow(0.14, sdt);
+
+        this.x += this.vx * sdt;
+        this.y += this.vy * sdt;
+        this.angle += this.angVel * sdt;
+
+        // Advance visual tire rotations
+        this.rearWheelAngle += this.rearWheelOmega * sdt;
+        this.frontWheelAngle += this.frontWheelOmega * sdt;
+      }
+
+      // Track max pitch angle
+      const pitchDeg = Math.abs((this.angle * 180) / Math.PI);
+      if (pitchDeg > this.maxPitchDeg && pitchDeg < 85) {
+        this.maxPitchDeg = pitchDeg;
+      }
+
+      // Spawn dirt/rock dust particles when tires spin under throttle
+      if (this.rearGrounded && this.rearSlip > 0.25 && Math.random() < this.rearSlip * 0.85) {
+        const wPos = this.getAxleWorldPositions().rear;
+        particles.spawnDirt(wPos.x - 10, wPos.y + this.tireRadius - 3, -this.rearWheelOmega * 7, -30 - Math.random() * 45);
+      }
+      if (this.frontGrounded && this.frontSlip > 0.25 && Math.random() < this.frontSlip * 0.85) {
+        const wPos = this.getAxleWorldPositions().front;
+        particles.spawnDirt(wPos.x - 10, wPos.y + this.tireRadius - 3, -this.frontWheelOmega * 7, -30 - Math.random() * 45);
+      }
+    }
+
+    getAxleWorldPositions() {
+      const c = Math.cos(this.angle);
+      const s = Math.sin(this.angle);
+      const downX = -s;
+      const downY = c;
+
+      const rearMount = this.localToWorld(this.rearAxleOffsetX, 10);
+      const frontMount = this.localToWorld(this.frontAxleOffsetX, 10);
+
+      const rearDist = (this.restRideHeight - 10) - this.rearSusp;
+      const frontDist = (this.restRideHeight - 10) - this.frontSusp;
+
+      return {
+        rear: { x: rearMount.x + downX * rearDist, y: rearMount.y + downY * rearDist },
+        front: { x: frontMount.x + downX * frontDist, y: frontMount.y + downY * frontDist }
+      };
+    }
+  }
+
+  // =========================================================================
+  // 5. DUST & ROCK PARTICLE SYSTEM
+  // =========================================================================
+  class ParticleSystem {
+    constructor() {
+      this.items = [];
+    }
+
+    spawnDirt(x, y, vx, vy) {
+      if (this.items.length > 140) this.items.shift();
+      this.items.push({
+        x, y,
+        vx: vx + (Math.random() - 0.5) * 35,
+        vy: vy + (Math.random() - 0.5) * 20,
+        size: 2.5 + Math.random() * 4.5,
+        life: 0.45 + Math.random() * 0.35,
+        maxLife: 0.8,
+        color: Math.random() < 0.5 ? '#c76946' : '#8c442b'
+      });
+    }
+
+    update(dt) {
+      for (let i = this.items.length - 1; i >= 0; i--) {
+        const p = this.items[i];
+        p.vy += 260 * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+        if (p.life <= 0) {
+          this.items.splice(i, 1);
+        }
+      }
+    }
+
+    draw(ctx) {
+      for (let i = 0; i < this.items.length; i++) {
+        const p = this.items[i];
+        const alpha = Math.max(0, p.life / p.maxLife) * 0.75;
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = alpha;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  // =========================================================================
+  // 6. DETAILED VECTOR RENDERER (1985 TOYOTA 4RUNNER + SOLID AXLE RIGGING)
+  // =========================================================================
+  function draw4Runner(ctx, rig) {
+    const axles = rig.getAxleWorldPositions();
+
+    // 1. Draw Winch Cable if active
+    if (rig.winching && rig.winchTarget) {
+      const fairlead = rig.localToWorld(88, 2);
+      ctx.save();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 2.2;
+      ctx.setLineDash([6, 2]);
+      ctx.beginPath();
+      ctx.moveTo(fairlead.x, fairlead.y);
+      ctx.lineTo(rig.winchTarget.x, rig.winchTarget.y - 8);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 2. Underbody Driveshafts & Leaf Spring Packs (Rendered in world space between chassis mounts & solid axles)
+    const tcaseOut = rig.localToWorld(2, 13);
+    const rearPinion = { x: axles.rear.x + Math.cos(rig.angle) * 7, y: axles.rear.y + Math.sin(rig.angle) * 7 - 2 };
+    const frontPinion = { x: axles.front.x - Math.cos(rig.angle) * 7, y: axles.front.y - Math.sin(rig.angle) * 7 - 2 };
+
+    // Rear Driveshaft with rotating U-joint stripes
+    drawDriveshaft(ctx, tcaseOut, rearPinion, rig.rearWheelAngle);
+    // Front Driveshaft
+    drawDriveshaft(ctx, tcaseOut, frontPinion, rig.frontWheelAngle);
+
+    // Leaf Spring Packs, Shackles & Shock Absorbers
+    drawLeafSuspension(ctx, rig, axles.rear, rig.rearAxleOffsetX, true);
+    drawLeafSuspension(ctx, rig, axles.front, rig.frontAxleOffsetX, false);
+
+    // 3. Sprung Chassis & 1985 2-Door Toyota 4Runner Body
+    ctx.save();
+    ctx.translate(rig.x, rig.y);
+    ctx.rotate(rig.angle);
+
+    // Ladder frame rail & transfer case skidplate
+    ctx.fillStyle = '#1c1917';
+    ctx.beginPath();
+    ctx.roundRect(-84, 4, 170, 8, 3);
+    ctx.fill();
+
+    // Skidplate belly pan
+    ctx.fillStyle = '#3f3b37';
+    ctx.beginPath();
+    ctx.moveTo(-18, 12);
+    ctx.lineTo(22, 12);
+    ctx.lineTo(28, 7);
+    ctx.lineTo(-24, 7);
+    ctx.closePath();
+    ctx.fill();
+
+    // Exhaust tailpipe behind rear wheel
+    ctx.strokeStyle = '#78716c';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(-52, 10);
+    ctx.lineTo(-82, 13);
+    ctx.stroke();
+
+    // --- BODY SHELL (Classic 1985 Burnt Orange / Terracotta) ---
+    const bodyGrad = ctx.createLinearGradient(0, -34, 0, 10);
+    bodyGrad.addColorStop(0, '#e36429');
+    bodyGrad.addColorStop(0.55, '#c94f1c');
+    bodyGrad.addColorStop(1, '#993710');
+
+    ctx.fillStyle = bodyGrad;
+    ctx.beginPath();
+    // Rear lower quarter
+    ctx.moveTo(-82, 6);
+    ctx.lineTo(-82, -14);
+    // Rear quarter top rail
+    ctx.lineTo(-10, -14);
+    // B-pillar & Cab roof (1985 4Runner has integrated steel cab roof over front seats!)
+    ctx.lineTo(-14, -35);
+    ctx.lineTo(22, -35);
+    // Steep 80s windshield rake
+    ctx.lineTo(38, -14);
+    // Flat boxy 85 Hilux/4Runner hood
+    ctx.lineTo(82, -12);
+    // Front grille vertical drop
+    ctx.lineTo(84, 5);
+    // Front wheel arch cutout
+    ctx.lineTo(79, 5);
+    ctx.arc(66, 8, 25, -0.15, Math.PI + 0.15, true);
+    // Rocker panel between wheels
+    ctx.lineTo(-41, 6);
+    // Rear wheel arch cutout
+    ctx.arc(-66, 8, 25, -0.15, Math.PI + 0.15, true);
+    ctx.closePath();
+    ctx.fill();
+
+    // Crisp body crease & lower rocker trim
+    ctx.strokeStyle = 'rgba(255, 195, 150, 0.38)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-81, -9);
+    ctx.lineTo(81, -8);
+    ctx.stroke();
+
+    // Retro 1985 Toyota Heritage Tri-Color Side Hockey Stripe
+    const stripeColors = ['#facc15', '#f97316', '#dc2626'];
+    for (let s = 0; s < 3; s++) {
+      ctx.fillStyle = stripeColors[s];
+      ctx.fillRect(-78, -6 + s * 2.3, 145, 2.1);
+    }
+
+    // --- INTERIOR ROLL BAR & BUCKET SEATS (Visible with Topper Off!) ---
+    // Factory rear roll bar behind front seats
+    ctx.strokeStyle = '#18181b';
+    ctx.lineWidth = 4.2;
+    ctx.beginPath();
+    ctx.moveTo(-16, -13);
+    ctx.lineTo(-22, -33);
+    ctx.lineTo(-42, -33);
+    ctx.lineTo(-56, -13);
+    ctx.stroke();
+
+    // Front bucket seat headrest & backrest
+    ctx.fillStyle = '#292524';
+    ctx.beginPath();
+    ctx.roundRect(1, -24, 8, 12, 3);
+    ctx.roundRect(2, -30, 6, 5, 2);
+    ctx.fill();
+
+    // Driver silhouette & steering wheel
+    ctx.fillStyle = '#44403c';
+    ctx.beginPath();
+    ctx.arc(10, -26, 4.5, 0, Math.PI * 2); // Driver head/cap
+    ctx.fill();
+    ctx.strokeStyle = '#1c1917';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(24, -14);
+    ctx.lineTo(19, -21);
+    ctx.stroke();
+
+    // --- CAB DOOR & WINDSHIELD GLASS ---
+    ctx.fillStyle = 'rgba(24, 36, 48, 0.72)';
+    ctx.beginPath();
+    ctx.moveTo(-10, -14);
+    ctx.lineTo(-12, -32);
+    ctx.lineTo(19, -32);
+    ctx.lineTo(33, -14);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#1c1917';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Door seam, vent window, 80s chrome side mirror & handle
+    ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(-10, -13, 41, 17);
+    ctx.fillStyle = '#d6d3d1';
+    ctx.fillRect(-7, -8, 6, 2.2); // Door handle
+    // Black 80s side mirror
+    ctx.fillStyle = '#18181b';
+    ctx.beginPath();
+    ctx.roundRect(26, -18, 6, 5, 1.5);
+    ctx.fill();
+
+    // --- REMOVABLE FIBERGLASS REAR TOPPER SHELL (1985 Signature!) ---
+    if (rig.topperOn) {
+      ctx.fillStyle = '#262322';
+      ctx.beginPath();
+      ctx.moveTo(-81, -14);
+      ctx.lineTo(-76, -34.5);
+      ctx.lineTo(-13.5, -34.5);
+      ctx.lineTo(-10.5, -14);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = '#141211';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      // Iconic wrap-around rear side window of the 1st-Gen 4Runner topper
+      ctx.fillStyle = 'rgba(20, 30, 40, 0.85)';
+      ctx.beginPath();
+      ctx.moveTo(-72, -17);
+      ctx.lineTo(-69, -30);
+      ctx.lineTo(-20, -30);
+      ctx.lineTo(-18, -17);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#3f3f46';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+
+    // --- BLACK BOLT-ON FENDER FLARES ---
+    ctx.strokeStyle = '#18181b';
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.arc(-66, 8, 25.5, Math.PI + 0.08, -0.08, false);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(66, 8, 25.5, Math.PI + 0.08, -0.08, false);
+    ctx.stroke();
+
+    // --- 1985 TOYOTA GRILLE, HEADLIGHT, MARKER & WINCH BUMPER ---
+    // Black/chrome grille & sealed-beam headlight bezel
+    ctx.fillStyle = '#1c1917';
+    ctx.fillRect(80, -10, 4.5, 12);
+    // Warm halogen headlight beam glow
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(82.5, -9, 2.5, 5);
+    // Amber corner marker light
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(79, -7, 3.5, 3.5);
+
+    // Front steel rock-crawler tube/plate bumper + Warn winch fairlead
+    ctx.fillStyle = '#27272a';
+    ctx.beginPath();
+    ctx.roundRect(80, 0, 10, 7, 2);
+    ctx.fill();
+    // Chrome bumper center accent
+    ctx.fillStyle = '#d4d4d8';
+    ctx.fillRect(84, 1.5, 5.5, 3);
+    // Red tow shackle
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(88, 6.5, 2.5, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Rear bumper & taillight
+    ctx.fillStyle = '#27272a';
+    ctx.beginPath();
+    ctx.roundRect(-87, 0, 8, 7, 2);
+    ctx.fill();
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(-83, -11, 2.5, 7);
+
+    ctx.restore();
+
+    // 4. Solid Axle Housings, Diff Covers & 33" Mud-Terrain Tires
+    drawSolidAxleWheel(ctx, axles.rear, rig.tireRadius, rig.rearWheelAngle, rig.rearLocked);
+    drawSolidAxleWheel(ctx, axles.front, rig.tireRadius, rig.frontWheelAngle, rig.frontLocked);
+  }
+
+  function drawDriveshaft(ctx, p1, p2, wheelAngle) {
+    ctx.save();
+    ctx.strokeStyle = '#57534e';
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.moveTo(p1.x, p1.y);
+    ctx.lineTo(p2.x, p2.y);
+    ctx.stroke();
+
+    // Rotating slip-yoke indicator mark
+    const mx = (p1.x + p2.x) * 0.5;
+    const my = (p1.y + p2.y) * 0.5;
+    const pulse = Math.sin(wheelAngle * 2) * 2.2;
+    ctx.strokeStyle = '#d6d3d1';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(mx - 2, my + pulse);
+    ctx.lineTo(mx + 2, my - pulse);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawLeafSuspension(ctx, rig, axlePos, localX, isRear) {
+    // Frame spring hanger & shackle pivot points on the ladder frame
+    const hangerOffset = isRear ? -24 : 24;
+    const shackleOffset = isRear ? 24 : -24;
+
+    const fixedHanger = rig.localToWorld(localX + hangerOffset, 7);
+    const shackleFrame = rig.localToWorld(localX + shackleOffset, 7);
+    // Shackle swings dynamically with suspension compression/droop
+    const shackleSwing = (isRear ? rig.rearSusp : rig.frontSusp) * 0.35 * (isRear ? 1 : -1);
+    const shackleAxleEnd = rig.localToWorld(localX + shackleOffset + shackleSwing, 13);
+
+    // Draw Shackle link
+    ctx.save();
+    ctx.strokeStyle = '#a8a29e';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(shackleFrame.x, shackleFrame.y);
+    ctx.lineTo(shackleAxleEnd.x, shackleAxleEnd.y);
+    ctx.stroke();
+
+    // Draw Multi-Leaf Spring Pack curving from fixed hanger -> axle perch -> shackle
+    const axlePerch = { x: axlePos.x, y: axlePos.y - 4 };
+    ctx.strokeStyle = '#292524';
+    ctx.lineWidth = 4.2;
+    ctx.beginPath();
+    ctx.moveTo(fixedHanger.x, fixedHanger.y);
+    ctx.quadraticCurveTo(axlePerch.x, axlePerch.y + 3, shackleAxleEnd.x, shackleAxleEnd.y);
+    ctx.stroke();
+
+    // Secondary leaf blade highlight
+    ctx.strokeStyle = '#57534e';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(fixedHanger.x, fixedHanger.y + 2);
+    ctx.quadraticCurveTo(axlePerch.x, axlePerch.y + 5, shackleAxleEnd.x, shackleAxleEnd.y + 2);
+    ctx.stroke();
+
+    // Telescoping Off-Road Shock Absorber (Yellow/Red Bilstein/Rancho style!)
+    const shockTop = rig.localToWorld(localX + (isRear ? 8 : -8), -4);
+    const midX = (shockTop.x + axlePos.x) * 0.5;
+    const midY = (shockTop.y + axlePos.y) * 0.5;
+
+    // Chrome piston rod (lower half)
+    ctx.strokeStyle = '#e7e5e4';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(midX, midY);
+    ctx.lineTo(axlePos.x, axlePos.y);
+    ctx.stroke();
+
+    // Shock body cylinder (upper half)
+    ctx.strokeStyle = isRear ? '#eab308' : '#ef4444';
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.moveTo(shockTop.x, shockTop.y);
+    ctx.lineTo(midX, midY);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawSolidAxleWheel(ctx, pos, radius, angle, isLocked) {
+    ctx.save();
+    ctx.translate(pos.x, pos.y);
+
+    // Tire outer sidewall
+    ctx.fillStyle = '#1c1917';
+    ctx.beginPath();
+    ctx.arc(0, 0, radius - 1.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rotating Mud-Terrain sidewall lugs & tread blocks
+    ctx.save();
+    ctx.rotate(angle);
+
+    const lugCount = 14;
+    ctx.fillStyle = '#141210';
+    for (let i = 0; i < lugCount; i++) {
+      const a = (i / lugCount) * Math.PI * 2;
+      ctx.save();
+      ctx.rotate(a);
+      ctx.fillRect(radius - 3.8, -2.6, 4.2, 5.2);
+      ctx.restore();
+    }
+
+    // Subtle white raised-letter BFG sidewall arc
+    ctx.strokeStyle = 'rgba(245, 245, 244, 0.35)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius - 6.5, 0.2, 1.3);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, radius - 6.5, Math.PI + 0.2, Math.PI + 1.3);
+    ctx.stroke();
+
+    // Classic 80s Toyota Steel/Alloy 6-Lug Wheel Rim
+    ctx.fillStyle = '#d6d3d1';
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.52, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#57534e';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // 6-Hole D-Window cutouts
+    ctx.fillStyle = '#292524';
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * (radius * 0.33), Math.sin(a) * (radius * 0.33), 2.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+
+    // Solid Axle Housing Pumpkin & Locking Hub Dial (Non-rotating housing cap)
+    ctx.fillStyle = '#27272a';
+    ctx.beginPath();
+    ctx.arc(0, 0, 5.8, 0, Math.PI * 2);
+    ctx.fill();
+    // Red/Gold Aisin manual locking hub dial
+    ctx.fillStyle = isLocked ? '#ef4444' : '#eab308';
+    ctx.beginPath();
+    ctx.arc(0, 0, 3.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // 7. BACKGROUND, TERRAIN & INCLINOMETER GAUGE RENDERING
+  // =========================================================================
+  function drawBackground(ctx, camX, theme) {
+    if (viewW <= 0 || viewH <= 0) return;
+    const safeCamX = Number.isFinite(camX) ? camX : 0;
+
+    // Sky gradient
+    const sky = ctx.createLinearGradient(0, 0, 0, viewH);
+    sky.addColorStop(0, theme.skyTop);
+    sky.addColorStop(0.58, theme.skyMid);
+    sky.addColorStop(1, theme.skyBot);
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, viewW, viewH);
+
+    // Desert Sun
+    const sunWrap = Math.max(1, viewW * 0.4);
+    const sunX = viewW * 0.78 - (safeCamX * 0.015) % sunWrap;
+    const sunY = viewH * 0.24;
+    const sunGlow = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 110);
+    sunGlow.addColorStop(0, theme.sunColor);
+    sunGlow.addColorStop(0.35, 'rgba(255, 220, 160, 0.35)');
+    sunGlow.addColorStop(1, 'rgba(255, 220, 160, 0)');
+    ctx.fillStyle = sunGlow;
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 110, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Parallax Layer 1: Distant Moab Buttes & Mesas
+    drawMesaLayer(ctx, safeCamX * 0.12, viewH * 0.62, 130, 420, theme.mesaFar, 11);
+
+    // Parallax Layer 2: Mid-distance Canyon Rim
+    drawMesaLayer(ctx, safeCamX * 0.28, viewH * 0.72, 95, 310, theme.mesaMid, 29);
+  }
+
+  function drawMesaLayer(ctx, scrollX, baseY, maxH, segW, color, seedOffset) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(0, viewH);
+
+    const startIdx = Math.floor(scrollX / segW) - 1;
+    const endIdx = startIdx + Math.ceil(viewW / segW) + 3;
+
+    for (let i = startIdx; i <= endIdx; i++) {
+      const sx = i * segW - scrollX;
+      const hash1 = Math.abs(Math.sin(i * 12.9898 + seedOffset) * 43758.5453) % 1;
+      const hash2 = Math.abs(Math.cos(i * 78.233 + seedOffset) * 24634.6345) % 1;
+      const h = (0.35 + hash1 * 0.65) * maxH;
+
+      // Flat-topped Moab mesa silhouette
+      ctx.lineTo(sx, baseY - h * 0.45);
+      ctx.lineTo(sx + segW * 0.22, baseY - h);
+      ctx.lineTo(sx + segW * (0.55 + hash2 * 0.2), baseY - h);
+      ctx.lineTo(sx + segW * 0.88, baseY - h * 0.35);
+    }
+
+    ctx.lineTo(viewW, viewH);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function drawTerrain(ctx, terrain, camX, camY) {
+    const pts = terrain.points;
+    const leftEdge = camX - 120;
+    const rightEdge = camX + viewW + 120;
+
+    // Find visible slice
+    let startIdx = 0;
+    while (startIdx < pts.length - 2 && pts[startIdx + 1].x < leftEdge) {
+      startIdx++;
+    }
+    let endIdx = startIdx;
+    while (endIdx < pts.length - 1 && pts[endIdx].x < rightEdge) {
+      endIdx++;
+    }
+
+    // Draw desert scrub / rock cairns / junipers behind terrain line
+    for (let i = 0; i < terrain.decor.length; i++) {
+      const d = terrain.decor[i];
+      if (d.x < leftEdge || d.x > rightEdge) continue;
+      drawDecor(ctx, d);
+    }
+
+    // Main rock/earth mass polygon
+    const groundGrad = ctx.createLinearGradient(0, camY + 120, 0, camY + viewH + 150);
+    groundGrad.addColorStop(0, terrain.theme.groundTop);
+    groundGrad.addColorStop(0.28, terrain.theme.mesaMid);
+    groundGrad.addColorStop(1, terrain.theme.groundDeep);
+
+    ctx.fillStyle = groundGrad;
+    ctx.beginPath();
+    ctx.moveTo(pts[startIdx].x, camY + viewH + 220);
+    for (let i = startIdx; i <= endIdx; i++) {
+      ctx.lineTo(pts[i].x, pts[i].y);
+    }
+    ctx.lineTo(pts[endIdx].x, camY + viewH + 220);
+    ctx.closePath();
+    ctx.fill();
+
+    // Sandstone strata lines & sunlit rock crust highlight
+    ctx.strokeStyle = terrain.theme.rockHighlight;
+    ctx.lineWidth = 4;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    for (let i = startIdx; i <= endIdx; i++) {
+      if (i === startIdx) ctx.moveTo(pts[i].x, pts[i].y + 1.5);
+      else ctx.lineTo(pts[i].x, pts[i].y + 1.5);
+    }
+    ctx.stroke();
+
+    // Sub-surface geological strata stripes
+    ctx.strokeStyle = 'rgba(255, 210, 175, 0.12)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = startIdx; i <= endIdx; i++) {
+      const offset = 28 + Math.sin(pts[i].x * 0.015) * 8;
+      if (i === startIdx) ctx.moveTo(pts[i].x, pts[i].y + offset);
+      else ctx.lineTo(pts[i].x, pts[i].y + offset);
+    }
+    ctx.stroke();
+
+    // Draw Winch Anchor Posts / Trees along trail
+    for (let i = 0; i < terrain.anchors.length; i++) {
+      const a = terrain.anchors[i];
+      if (a.x < leftEdge || a.x > rightEdge) continue;
+      drawWinchAnchor(ctx, a);
+    }
+
+    // Draw Start Banner & Finish Flag
+    drawTrailMarker(ctx, 95, terrain.sampleAt(95).y, 'START', '#22c55e');
+    if (Number.isFinite(terrain.finishX)) {
+      drawTrailMarker(ctx, terrain.finishX, terrain.sampleAt(terrain.finishX).y, 'FINISH', '#f59e0b');
+    }
+  }
+
+  function drawDecor(ctx, d) {
+    ctx.save();
+    ctx.translate(d.x, d.y);
+    ctx.scale(d.scale, d.scale);
+    if (d.kind === 'cairn') {
+      // Stacked trail cairn rocks
+      ctx.fillStyle = '#8c4c3a';
+      ctx.beginPath();
+      ctx.ellipse(0, -3, 9, 4, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, -8, 6, 3, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, -12, 3.5, 2.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (d.kind === 'sage') {
+      ctx.fillStyle = '#5c6b54';
+      ctx.beginPath();
+      ctx.arc(-5, -5, 7, 0, Math.PI * 2);
+      ctx.arc(4, -6, 8, 0, Math.PI * 2);
+      ctx.arc(0, -10, 6, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Twisted desert juniper
+      ctx.strokeStyle = '#4a3525';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(0, 2);
+      ctx.lineTo(-3, -24);
+      ctx.stroke();
+      ctx.fillStyle = '#3f593c';
+      ctx.beginPath();
+      ctx.arc(-6, -28, 12, 0, Math.PI * 2);
+      ctx.arc(6, -25, 10, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawWinchAnchor(ctx, a) {
+    ctx.save();
+    ctx.translate(a.x, a.y);
+    // Steel trail anchor post with amber ring
+    ctx.fillStyle = '#3f3f46';
+    ctx.fillRect(-3, -22, 6, 24);
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(0, -18, 5, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawTrailMarker(ctx, x, y, label, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.strokeStyle = '#e7e5e4';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, 2);
+    ctx.lineTo(0, -64);
+    ctx.stroke();
+
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.roundRect(0, -64, 54, 20, 4);
+    ctx.fill();
+
+    ctx.fillStyle = '#111';
+    ctx.font = '800 10px sans-serif';
+    ctx.fillText(label, 7, -50);
+    ctx.restore();
+  }
+
+  function drawPitchGauge(angleRad) {
+    const w = pitchCanvas.width;
+    const h = pitchCanvas.height;
+    const cx = w / 2;
+    const cy = h / 2;
+    pCtx.clearRect(0, 0, w, h);
+
+    // Outer bezel
+    pCtx.strokeStyle = 'rgba(255,255,255,0.22)';
+    pCtx.lineWidth = 2;
+    pCtx.beginPath();
+    pCtx.arc(cx, cy, 18, 0, Math.PI * 2);
+    pCtx.stroke();
+
+    // Horizon line
+    pCtx.strokeStyle = 'rgba(255,255,255,0.25)';
+    pCtx.lineWidth = 1;
+    pCtx.beginPath();
+    pCtx.moveTo(cx - 15, cy);
+    pCtx.lineTo(cx + 15, cy);
+    pCtx.stroke();
+
+    // Rotating 4Runner pitch silhouette
+    pCtx.save();
+    pCtx.translate(cx, cy);
+    pCtx.rotate(angleRad);
+    const deg = Math.abs((angleRad * 180) / Math.PI);
+    pCtx.fillStyle = deg > 38 ? '#ef4444' : (deg > 25 ? '#f59e0b' : '#22c55e');
+    pCtx.beginPath();
+    pCtx.roundRect(-11, -5, 22, 7, 2);
+    pCtx.fill();
+    pCtx.fillRect(-9, -9, 12, 4);
+    pCtx.restore();
+  }
+
+  // =========================================================================
+  // 8. INPUT, UI & GAME STATE MANAGEMENT
+  // =========================================================================
+  const terrain = new TerrainSystem();
+  const rig = new Toyota4Runner();
+  const particles = new ParticleSystem();
+
+  const input = {
+    throttle: 0,
+    reverse: 0,
+    handbrake: false,
+    winch: false
+  };
+
+  let camX = rig.x - viewW * 0.35;
+  let camY = rig.y - viewH * 0.55;
+  let stageStartTime = performance.now();
+  let stageCompleted = false;
+
+  // Toast helper
+  const toastEl = document.getElementById('toastBanner');
+  let toastTimer = null;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2000);
+  }
+
+  // Drivetrain UI sync
+  function updateDrivetrainUI() {
+    ['2H', '4H', '4L'].forEach(mode => {
+      const btn = document.getElementById('btn' + mode);
+      btn.classList.remove('active', 'active-low');
+      if (rig.tcase === mode) {
+        btn.classList.add(mode === '4L' ? 'active-low' : 'active');
+      }
+    });
+
+    const rearBtn = document.getElementById('btnRearLock');
+    rearBtn.textContent = rig.rearLocked ? 'REAR: LOCKED' : 'REAR: OPEN';
+    rearBtn.classList.toggle('locked', rig.rearLocked);
+
+    const frontBtn = document.getElementById('btnFrontLock');
+    frontBtn.textContent = rig.frontLocked ? 'FRONT: LOCKED' : 'FRONT: OPEN';
+    frontBtn.classList.toggle('locked', rig.frontLocked);
+
+    const topperBtn = document.getElementById('topperBtn');
+    topperBtn.textContent = rig.topperOn ? 'TOPPER: ON' : 'TOPPER: OFF';
+    topperBtn.classList.toggle('active', rig.topperOn);
+  }
+
+  function setTransferCase(mode) {
+    rig.tcase = mode;
+    updateDrivetrainUI();
+    const desc = mode === '4L'
+      ? '4WD LOW — 4.35:1 CRAWL GEAR + ENGINE BRAKING'
+      : (mode === '4H' ? '4WD HIGH — ALL-WHEEL TRAIL SPEED' : '2WD HIGH — REAR-WHEEL DRIVE');
+    showToast(desc);
+  }
+
+  document.getElementById('btn2H').addEventListener('click', () => setTransferCase('2H'));
+  document.getElementById('btn4H').addEventListener('click', () => setTransferCase('4H'));
+  document.getElementById('btn4L').addEventListener('click', () => setTransferCase('4L'));
+
+  document.getElementById('btnRearLock').addEventListener('click', () => {
+    rig.rearLocked = !rig.rearLocked;
+    updateDrivetrainUI();
+    showToast(rig.rearLocked ? 'REAR DIFF LOCKER ENGAGED' : 'REAR DIFF UNLOCKED');
+  });
+
+  document.getElementById('btnFrontLock').addEventListener('click', () => {
+    rig.frontLocked = !rig.frontLocked;
+    updateDrivetrainUI();
+    showToast(rig.frontLocked ? 'FRONT DIFF LOCKER ENGAGED' : 'FRONT DIFF UNLOCKED');
+  });
+
+  document.getElementById('topperBtn').addEventListener('click', () => {
+    rig.topperOn = !rig.topperOn;
+    updateDrivetrainUI();
+    showToast(rig.topperOn ? 'FIBERGLASS TOPPER INSTALLED' : 'OPEN-TOP 4RUNNER MODE');
+  });
+
+  document.getElementById('soundBtn').addEventListener('click', (e) => {
+    const on = audio.toggle();
+    e.currentTarget.textContent = on ? 'AUDIO: ON' : 'AUDIO: OFF';
+    e.currentTarget.classList.toggle('active', on);
+  });
+
+  function startTrail(index) {
+    stageCompleted = false;
+    document.getElementById('stageModal').classList.remove('open');
+    terrain.loadTrail(index);
+    const startY = terrain.sampleAt(95).y - 58;
+    rig.reset(95, startY);
+    rig.maxPitchDeg = 0;
+    rig.winchPullCount = 0;
+    stageStartTime = performance.now();
+    camX = rig.x - viewW * 0.32;
+    camY = rig.y - viewH * 0.56;
+  }
+
+  document.getElementById('trailSelect').addEventListener('change', (e) => {
+    startTrail(parseInt(e.target.value, 10));
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    // Right the truck at current X position cleanly above terrain
+    const safeX = Math.max(95, rig.x);
+    const groundY = terrain.sampleAt(safeX).y;
+    rig.reset(safeX, groundY - 62);
+    showToast('RIG RECOVERED ON TRAIL');
+  });
+
+  document.getElementById('modalReplayBtn').addEventListener('click', () => {
+    startTrail(terrain.trailIndex);
+  });
+  document.getElementById('modalNextBtn').addEventListener('click', () => {
+    const next = (terrain.trailIndex + 1) % 4;
+    document.getElementById('trailSelect').value = String(next);
+    startTrail(next);
+  });
+
+  // Touch / Mouse Hold Bindings for Pedals & Winch
+  function bindHoldButton(btnId, onDown, onUp) {
+    const el = document.getElementById(btnId);
+    const start = (e) => {
+      e.preventDefault();
+      el.classList.add('active');
+      onDown();
+    };
+    const end = (e) => {
+      e.preventDefault();
+      el.classList.remove('active');
+      onUp();
+    };
+    el.addEventListener('mousedown', start);
+    el.addEventListener('touchstart', start, { passive: false });
+    window.addEventListener('mouseup', () => {
+      if (el.classList.contains('active')) {
+        el.classList.remove('active');
+        onUp();
+      }
+    });
+    el.addEventListener('touchend', end, { passive: false });
+    el.addEventListener('touchcancel', end, { passive: false });
+  }
+
+  bindHoldButton('gasBtn', () => { input.throttle = 1; }, () => { input.throttle = 0; });
+  bindHoldButton('brakeBtn', () => { input.reverse = 1; }, () => { input.reverse = 0; });
+  bindHoldButton('winchBtn', () => { input.winch = true; }, () => { input.winch = false; });
+
+  // Keyboard Controls
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat) return;
+    switch (e.code) {
+      case 'KeyW':
+      case 'ArrowUp':
+        input.throttle = 1;
+        document.getElementById('gasBtn').classList.add('active');
+        break;
+      case 'KeyS':
+      case 'ArrowDown':
+        input.reverse = 1;
+        document.getElementById('brakeBtn').classList.add('active');
+        break;
+      case 'Space':
+        e.preventDefault();
+        input.handbrake = true;
+        break;
+      case 'KeyE':
+        input.winch = true;
+        document.getElementById('winchBtn').classList.add('active');
+        break;
+      case 'Digit1':
+        setTransferCase('2H');
+        break;
+      case 'Digit2':
+        setTransferCase('4H');
+        break;
+      case 'Digit3':
+        setTransferCase('4L');
+        break;
+      case 'KeyB':
+        rig.rearLocked = !rig.rearLocked;
+        updateDrivetrainUI();
+        showToast(rig.rearLocked ? 'REAR LOCKER: ON' : 'REAR LOCKER: OFF');
+        break;
+      case 'KeyF':
+        rig.frontLocked = !rig.frontLocked;
+        updateDrivetrainUI();
+        showToast(rig.frontLocked ? 'FRONT LOCKER: ON' : 'FRONT LOCKER: OFF');
+        break;
+      case 'KeyR':
+        document.getElementById('resetBtn').click();
+        break;
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    switch (e.code) {
+      case 'KeyW':
+      case 'ArrowUp':
+        input.throttle = 0;
+        document.getElementById('gasBtn').classList.remove('active');
+        break;
+      case 'KeyS':
+      case 'ArrowDown':
+        input.reverse = 0;
+        document.getElementById('brakeBtn').classList.remove('active');
+        break;
+      case 'Space':
+        input.handbrake = false;
+        break;
+      case 'KeyE':
+        input.winch = false;
+        document.getElementById('winchBtn').classList.remove('active');
+        break;
+    }
+  });
+
+  // =========================================================================
+  // 9. MAIN SIMULATION & RENDER LOOP
+  // =========================================================================
+  const pitchValEl = document.getElementById('pitchVal');
+  const rpmValEl = document.getElementById('rpmVal');
+  const rpmBarEl = document.getElementById('rpmBar');
+  const mphValEl = document.getElementById('mphVal');
+  const distValEl = document.getElementById('distVal');
+
+  let lastTime = performance.now();
+
+  function loop(now) {
+    const rawDt = (now - lastTime) / 1000;
+    lastTime = now;
+    const dt = Math.min(rawDt, 0.033);
+
+    // Extend endless terrain ahead of player
+    if (rig.x + viewW * 1.5 > terrain.generatedMaxX) {
+      terrain.extendTo(rig.x + viewW * 2.5);
+    }
+
+    // Step physics & particles
+    if (!stageCompleted) {
+      rig.update(dt, input, terrain, particles);
+    }
+    particles.update(dt);
+
+    // Update procedural 22R-E audio
+    audio.update(rig.rpm, Math.max(input.throttle, input.reverse), Math.max(rig.rearSlip, rig.frontSlip));
+
+    // Smooth look-ahead camera
+    const targetCamX = rig.x - viewW * 0.34 + rig.vx * 0.25;
+    const targetCamY = rig.y - viewH * 0.56 + rig.vy * 0.12;
+    camX += (targetCamX - camX) * Math.min(1, dt * 6.5);
+    camY += (targetCamY - camY) * Math.min(1, dt * 5.5);
+
+    // Render scene
+    drawBackground(ctx, camX, terrain.theme);
+
+    ctx.save();
+    ctx.translate(-camX, -camY);
+    drawTerrain(ctx, terrain, camX, camY);
+    particles.draw(ctx);
+    draw4Runner(ctx, rig);
+    ctx.restore();
+
+    // Update Telemetry HUD
+    const pitchDeg = Math.round((-rig.angle * 180) / Math.PI);
+    pitchValEl.textContent = `${pitchDeg > 0 ? '+' : ''}${pitchDeg}°`;
+    rpmValEl.textContent = Math.round(rig.rpm);
+    rpmBarEl.style.width = `${Math.min(100, Math.max(8, ((rig.rpm - 800) / 4700) * 100))}%`;
+
+    const speedMph = Math.abs(rig.vx / PPM) * 2.237;
+    mphValEl.textContent = speedMph.toFixed(1);
+
+    const distMeters = Math.max(0, Math.round((rig.x - 95) / PPM));
+    distValEl.textContent = `${distMeters}m`;
+
+    drawPitchGauge(rig.angle);
+
+    // Check stage finish
+    if (!stageCompleted && Number.isFinite(terrain.finishX) && rig.x >= terrain.finishX) {
+      stageCompleted = true;
+      const elapsedSec = Math.floor((now - stageStartTime) / 1000);
+      const mins = String(Math.floor(elapsedSec / 60)).padStart(2, '0');
+      const secs = String(elapsedSec % 60).padStart(2, '0');
+      document.getElementById('statTime').textContent = `${mins}:${secs}`;
+      document.getElementById('statPitch').textContent = `${Math.round(rig.maxPitchDeg)}°`;
+      document.getElementById('statWinch').textContent = String(rig.winchPullCount);
+      document.getElementById('stageModal').classList.add('open');
+    }
+
+    requestAnimationFrame(loop);
+  }
+
+  // Initialize game
+  updateDrivetrainUI();
+  startTrail(0);
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
